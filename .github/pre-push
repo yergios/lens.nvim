@@ -6,7 +6,7 @@ while read local_ref _local_sha _remote_ref _remote_sha; do
     local_ref_short=$(echo "$local_ref" | cut -f 3 -d / | tr -d "[:space:]")
     if [ "$local_ref_short" = "$remote_main" ]; then
         make lint
-        make format
+        make format-check
         make test
     fi
 done

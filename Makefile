@@ -20,3 +20,8 @@ lint:
 .PHONY: format
 format:
 	stylua lua/ tests/
+
+## format-check: Fail if any file is not stylua-formatted
+.PHONY: format-check
+format-check:
+	stylua --check lua/ tests/
