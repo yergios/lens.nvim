@@ -274,7 +274,8 @@ M.keys = build_keys()
 
 setup_hl() -- create highlight group at load; keymaps wait for M.setup()
 
--- Referesh LensHighlight on colorscheme change and drop cached entries for buffers that get wiped so highlights{} doesn't grow
+-- Refresh LensHighlight on colorscheme change, and drop entries for wiped
+-- buffers so highlights{} doesn't grow.
 local augroup = vim.api.nvim_create_augroup("Lens", { clear = true })
 vim.api.nvim_create_autocmd("ColorScheme", { group = augroup, callback = setup_hl })
 vim.api.nvim_create_autocmd("BufWipeout", {
