@@ -230,9 +230,24 @@ local function unbind_keymaps()
   registered_keys = {}
 end
 
-local function bind(modes, lhs, rhs, desc)
-  vim.keymap.set(modes, lhs, rhs, { desc = desc })
-  registered_keys[#registered_keys + 1] = { modes = modes, lhs = lhs }
+-- Keymap spec in lazy.nvim format, built from the current config. setup()
+-- binds from the same list so the two never disagree.
+local function build_keys()
+  return {
+    {
+      config.add_key,
+      M.add_highlight_from_visual,
+      mode = { "x", "s" },
+      desc = "Add highlight to visual selection",
+    },
+    {
+      config.remove_key,
+      M.remove_highlight_at_cursor,
+      mode = "n",
+      desc = "Remove highlight at cursor",
+    },
+    { config.clear_all_key, M.clear_all, mode = "n", desc = "Clear all highlights" },
+  }
 end
 
 local function setup_keymaps()
@@ -240,38 +255,22 @@ local function setup_keymaps()
   if not config.setup_keymaps then
     return
   end
-  bind(
-    { "x", "s" },
-    config.add_key,
-    M.add_highlight_from_visual,
-    "Add highlight to visual selection"
-  )
-  bind("n", config.remove_key, M.remove_highlight_at_cursor, "Remove highlight at cursor")
-  bind("n", config.clear_all_key, M.clear_all, "Clear all highlights")
+  for _, spec in ipairs(M.keys) do
+    vim.keymap.set(spec.mode, spec[1], spec[2], { desc = spec.desc })
+    registered_keys[#registered_keys + 1] = { modes = spec.mode, lhs = spec[1] }
+  end
 end
 
 function M.setup(opts)
   config = vim.tbl_deep_extend("force", config, opts or {})
+  M.keys = build_keys()
   setup_hl()
   setup_keymaps()
 end
 
--- LazyVim keymap spec
-M.keys = {
-  {
-    "<leader>l",
-    M.add_highlight_from_visual,
-    mode = { "x", "s" },
-    desc = "Add highlight to visual selection",
-  },
-  {
-    "<leader>l",
-    M.remove_highlight_at_cursor,
-    mode = "n",
-    desc = "Remove highlight at cursor",
-  },
-  { "<leader>L", M.clear_all, desc = "Clear all highlights" },
-}
+-- lazy.nvim reads `keys` before setup() runs, so at that point this holds the
+-- defaults. setup() rebuilds it with the configured keys.
+M.keys = build_keys()
 
 setup_hl() -- create highlight group at load; keymaps wait for M.setup()
 

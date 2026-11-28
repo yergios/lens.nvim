@@ -646,6 +646,18 @@ describe("lens.nvim", function()
       lens.setup({ setup_keymaps = false }) -- cleanup so other tests are unaffected
       assert.is_false(key_exists("x", "gxb"))
     end)
+
+    it("builds the lazy.nvim keys spec from the configured keys", function()
+      lens.setup({ add_key = "gxa", remove_key = "gxr", clear_all_key = "gxc" })
+      local lhs = {}
+      for _, spec in ipairs(lens.keys) do
+        lhs[#lhs + 1] = spec[1]
+      end
+      -- config persists across tests, so restore the defaults
+      lens.setup({ add_key = "<leader>l", remove_key = "<leader>l", clear_all_key = "<leader>L" })
+      assert.same({ "gxa", "gxr", "gxc" }, lhs)
+      assert.equals("<leader>l", lens.keys[1][1])
+    end)
   end)
 
   -- ───────────────────────────────────────────────

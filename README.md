@@ -101,4 +101,9 @@ lens.remove_highlight_at_cursor()
 
 -- Remove every highlight in every buffer.
 lens.clear_all()
+
+-- The keymaps as a lazy.nvim `keys` spec, built from the configured keys.
+-- lazy.nvim reads it before setup() runs, so it holds the defaults there;
+-- setup() rebuilds it.
+lens.keys
 ```

@@ -120,5 +120,10 @@ Pass options to `setup()`. All fields are optional.
     Pin a highlight from the current visual selection.
     Exits visual mode on completion.
 
+`lens.keys`                                                      *lens.keys*
+    The plugin's keymaps as a lazy.nvim `keys` spec, built from the
+    configured keys. lazy.nvim reads it before `setup()` runs, so it
+    holds the default keys there; `setup()` rebuilds it.
+
 ===============================================================================
 vim:tw=78:ts=8:ft=help:norl:
