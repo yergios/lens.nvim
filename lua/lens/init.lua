@@ -44,6 +44,15 @@ local function setup_hl()
   })
 end
 
+-- Byte index just past the character starting at byte `idx` (0-indexed) of `line`.
+-- Composing characters count as part of their base character, as in visual mode.
+local function char_end(line, idx)
+  if idx >= #line then
+    return idx + 1 -- empty line or caret past the end; add_highlight clamps it
+  end
+  return vim.fn.byteidx(line, vim.fn.charidx(line, idx) + 1)
+end
+
 function M.add_highlight_from_visual()
   local mode = vim.fn.mode()
   mode = SELECT_TO_VISUAL[mode] or mode
@@ -71,7 +80,10 @@ function M.add_highlight_from_visual()
     end_col = -1
   else
     start_col = start_pos[3] - 1
-    end_col = end_pos[3]
+    -- getpos() points at the first byte of the last selected character, so the
+    -- exclusive end must skip all of that character's bytes.
+    local line = vim.api.nvim_buf_get_lines(bufnr, end_line, end_line + 1, false)[1] or ""
+    end_col = char_end(line, end_pos[3] - 1)
   end
 
   -- V-line stops at the actual line text; visual block fills the buffer width.

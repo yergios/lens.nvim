@@ -1,6 +1,7 @@
 -- tests/lens_spec.lua
 -- All positions passed to mock_visual use 1-based lnum/col, matching vim's getpos() format.
--- The lens module converts them: start_col = pos[3]-1, end_col = pos[3] (exclusive).
+-- The lens module converts them: start_col = pos[3]-1, end_col = the byte just past the
+-- last selected character (exclusive), which is pos[3] for single-byte characters.
 
 describe("lens.nvim", function()
   local lens
@@ -372,6 +373,42 @@ describe("lens.nvim", function()
   end)
 
   -- ───────────────────────────────────────────────
+  -- Multibyte characters in charwise selections
+  -- ───────────────────────────────────────────────
+  describe("multibyte characters", function()
+    -- Byte columns are what getpos() reports, so a 2-byte "é" occupies cols 2-3.
+    local function end_col_for(text, start_pos, end_pos)
+      vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { text })
+      mock_visual_add("v", start_pos, end_pos)
+      local marks = get_marks()
+      assert.equals(1, #marks)
+      return marks[1][4].end_col
+    end
+
+    it("includes every byte of a 2-byte last character", function()
+      -- "hé" ends at byte col 2 (1-based), "é" spans bytes 2-3
+      assert.equals(3, end_col_for("héllo", { 0, 1, 1, 0 }, { 0, 1, 2, 0 }))
+    end)
+
+    it("includes every byte of a 3-byte last character", function()
+      -- "本" starts at byte col 4 and spans bytes 4-6
+      assert.equals(6, end_col_for("日本語", { 0, 1, 4, 0 }, { 0, 1, 4, 0 }))
+    end)
+
+    it("includes composing characters with their base character", function()
+      -- "e" + U+0301 combining acute (2 bytes) renders as one character
+      assert.equals(3, end_col_for("e\204\129x", { 0, 1, 1, 0 }, { 0, 1, 1, 0 }))
+    end)
+
+    it("removes the highlight with the cursor on the multibyte last character", function()
+      end_col_for("héllo", { 0, 1, 1, 0 }, { 0, 1, 2, 0 })
+      vim.api.nvim_win_set_cursor(0, { 1, 1 })
+      lens.remove_highlight_at_cursor()
+      assert.equals(0, #get_marks())
+    end)
+  end)
+
+  -- ───────────────────────────────────────────────
   -- Removing after the buffer was edited
   -- ───────────────────────────────────────────────
   describe("remove after buffer edits", function()
@@ -536,6 +573,13 @@ describe("lens.nvim", function()
         lens.add_highlight(bufnr, 0, 0, 0, 12, "clamp_key")
       end)
       assert.equals(1, #get_marks())
+    end)
+
+    it("clamps a v selection whose caret is past the last character", function()
+      mock_visual_add("v", { 0, 1, 7, 0 }, { 0, 1, 12, 0 })
+      local marks = get_marks()
+      assert.equals(1, #marks)
+      assert.equals(11, marks[1][4].end_col)
     end)
 
     it("handles a V-line selection of the whole buffer", function()
