@@ -1,5 +1,7 @@
 # lens.nvim
 
+[![CI](https://github.com/yergios/lens.nvim/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yergios/lens.nvim/actions/workflows/ci.yml)
+
 For those of you who do this to focus whenever you are reading text:
 
 ![Preview](https://i.imgur.com/dugfL83.gif)
