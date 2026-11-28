@@ -372,6 +372,51 @@ describe("lens.nvim", function()
   end)
 
   -- ───────────────────────────────────────────────
+  -- Removing after the buffer was edited
+  -- ───────────────────────────────────────────────
+  describe("remove after buffer edits", function()
+    it("follows the highlight when lines are inserted above it", function()
+      lens.add_highlight(bufnr, 1, 0, 1, 3, "foo_key") -- "foo" on line 1
+      vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { "new 1", "new 2" })
+
+      vim.api.nvim_win_set_cursor(0, { 2, 1 }) -- old position, now unhighlighted text
+      local warned = capture_warn(function()
+        lens.remove_highlight_at_cursor()
+      end)
+      assert.is_true(warned)
+      assert.equals(1, #get_marks())
+
+      vim.api.nvim_win_set_cursor(0, { 4, 1 }) -- "foo" moved to line 3
+      lens.remove_highlight_at_cursor()
+      assert.equals(0, #get_marks())
+    end)
+
+    it("follows the highlight when text is inserted before it on the same line", function()
+      lens.add_highlight(bufnr, 0, 6, 0, 11, "world_key") -- "world"
+      vim.api.nvim_buf_set_text(bufnr, 0, 0, 0, 0, { ">>> " })
+
+      vim.api.nvim_win_set_cursor(0, { 1, 7 }) -- "o" of "Hello", no longer highlighted
+      capture_warn(function()
+        lens.remove_highlight_at_cursor()
+      end)
+      assert.equals(1, #get_marks())
+
+      vim.api.nvim_win_set_cursor(0, { 1, 14 }) -- "d" of "world"
+      lens.remove_highlight_at_cursor()
+      assert.equals(0, #get_marks())
+    end)
+
+    it("removes a V-line highlight anywhere on a line that grew", function()
+      mock_visual_add("V", { 0, 3, 1, 0 }, { 0, 3, 1, 0 }) -- "line three"
+      vim.api.nvim_buf_set_text(bufnr, 2, 10, 2, 10, { " and more" })
+
+      vim.api.nvim_win_set_cursor(0, { 3, 15 }) -- past the original text length
+      lens.remove_highlight_at_cursor()
+      assert.equals(0, #get_marks())
+    end)
+  end)
+
+  -- ───────────────────────────────────────────────
   -- <leader>l in normal mode over no highlight
   -- ───────────────────────────────────────────────
   describe("<leader>l equivalent in normal mode", function()

@@ -104,24 +104,23 @@ function M.remove_highlight_at_cursor()
   local cur_line = cursor[1] - 1
   local cur_col = cursor[2]
 
+  -- Read positions from the extmarks themselves: they move with buffer edits,
+  -- while coordinates captured at creation time would go stale.
   for key, hl in pairs(highlights) do
-    if hl.bufnr == bufnr and cur_line >= hl.start_line and cur_line <= hl.end_line then
-      local in_range
-
-      if hl.start_line == hl.end_line then
-        in_range = hl.end_col == -1 or (cur_col >= hl.start_col and cur_col < hl.end_col)
-      elseif cur_line == hl.start_line then
-        in_range = cur_col >= hl.start_col
-      elseif cur_line == hl.end_line then
-        in_range = hl.end_col == -1 or cur_col < hl.end_col
-      else
-        in_range = true
-      end
-
-      if in_range then
-        M.remove_highlight(key)
-        notify("Highlight removed", vim.log.levels.INFO)
-        return
+    if hl.bufnr == bufnr then
+      for i, id in ipairs(hl.ids) do
+        local mark = vim.api.nvim_buf_get_extmark_by_id(bufnr, namespace_id, id, { details = true })
+        local row, col, details = mark[1], mark[2], mark[3]
+        -- to_eol marks cover the rest of their line no matter how its text has changed.
+        if
+          row == cur_line
+          and cur_col >= col
+          and (hl.to_eol[i] or details.end_row > row or cur_col < details.end_col)
+        then
+          M.remove_highlight(key)
+          notify("Highlight removed", vim.log.levels.INFO)
+          return
+        end
       end
     end
   end
@@ -137,6 +136,7 @@ function M.add_highlight(bufnr, start_line, start_col, end_line, end_col, key, f
     fill_eol = true
   end
   local ids = {}
+  local to_eol = {}
 
   -- nvim_buf_set_extmark returns the actual extmark id (unlike nvim_buf_add_highlight,
   -- which returns the namespace id and cannot be used with nvim_buf_del_extmark).
@@ -164,6 +164,7 @@ function M.add_highlight(bufnr, start_line, start_col, end_line, end_col, key, f
       opts.end_col = math.min(ec, line_len)
     end
     ids[#ids + 1] = vim.api.nvim_buf_set_extmark(bufnr, namespace_id, line, sc, opts)
+    to_eol[#to_eol + 1] = ec == -1
   end
 
   if start_line == end_line then
@@ -176,14 +177,7 @@ function M.add_highlight(bufnr, start_line, start_col, end_line, end_col, key, f
     add(end_line, 0, end_col)
   end
 
-  highlights[key] = {
-    bufnr = bufnr,
-    ids = ids,
-    start_line = start_line,
-    start_col = start_col,
-    end_line = end_line,
-    end_col = end_col,
-  }
+  highlights[key] = { bufnr = bufnr, ids = ids, to_eol = to_eol }
 end
 
 function M.remove_highlight(key)
